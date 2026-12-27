@@ -1,13 +1,28 @@
-# DjDeck
+<p align="center"><img src="docs/banner.svg" alt="DjDeck"></p>
 
-DJ-стол для Android (Android 11 и новее), сделан под Samsung S25 Edge.
+**English** | [Русский](README.ru.md)
 
-- две деки: скретч, подталкивание ободом, темп ±8%, CUE
-- микшер: тембры, фильтр, громкость, кроссфейдер
-- волны треков, BPM, синхронизация
-- прослушивание в наушниках через DJ-разветвитель
-- сэмплер: запись с деки, клавиатура, реверс, петля
+A dual-deck DJ app for Android 11+, designed around the Samsung Galaxy S25 Edge.
 
-Сборка: `.\gradlew.bat assembleDebug`
+## Decks and mixer
+<img src="docs/decks.svg" alt="Decks and mixer (illustration)">
 
-Основа звукового движка взята из https://github.com/Eastman1734/VinylWatch
+- Scratch with the platter, nudge with its rim, ±8% pitch, CUE
+- 3-band EQ, filter, channel faders, crossfader
+- Waveforms, BPM detection, beat sync
+- Split headphone cue (needs a DJ splitter cable)
+
+## Sampler
+<img src="docs/sampler.svg" alt="Sampler (illustration)">
+
+- Hold a button to record from a deck, up to 10 seconds
+- Two-octave keyboard with multi-touch and glissando
+- Reverse, loop, 12-bit sound
+
+The pictures are illustrations of the interface, not screenshots.
+
+## Build
+```
+.\gradlew.bat assembleDebug
+```
+The audio core comes from [VinylWatch](https://github.com/Eastman1734/VinylWatch). See [LICENSE](LICENSE).
