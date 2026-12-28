@@ -1,13 +1,35 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+// ключ подписи лежит вне репозитория: %USERPROFILE%\.djdeck-signing
+val keyFile = File(System.getProperty("user.home"), ".djdeck-signing/signing.properties")
+
 android {
     namespace = "app.djdeck"
     compileSdk = 35
-    defaultConfig { applicationId = "app.djdeck"; minSdk = 30; targetSdk = 35; versionCode = 5; versionName = "0.5" }
+    defaultConfig { applicationId = "app.djdeck"; minSdk = 30; targetSdk = 35; versionCode = 8; versionName = "1.0" }
     buildFeatures { compose = true }
+    signingConfigs {
+        if (keyFile.exists()) create("release") {
+            val p = Properties().apply { keyFile.inputStream().use { load(it) } }
+            storeFile = File(keyFile.parentFile, p.getProperty("storeFile"))
+            storePassword = p.getProperty("password")
+            keyAlias = "djdeck"
+            keyPassword = p.getProperty("password")
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
 }

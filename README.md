@@ -2,6 +2,8 @@
 
 **English** | [Русский](README.ru.md)
 
+**[Download APK](https://github.com/Eastman1734/DjDeck/releases/latest)**
+
 A dual-deck DJ app for Android 11+, designed around the Samsung Galaxy S25 Edge.
 
 ## Decks and mixer

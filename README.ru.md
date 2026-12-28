@@ -2,6 +2,8 @@
 
 [English](README.md) | **Русский**
 
+**[Скачать APK](https://github.com/Eastman1734/DjDeck/releases/latest)**
+
 DJ-стол с двумя деками для Android 11 и новее, сделан под Samsung Galaxy S25 Edge.
 
 ## Деки и микшер
