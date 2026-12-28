@@ -8,7 +8,9 @@ A dual-deck DJ app for Android 11+, designed around the Samsung Galaxy S25 Edge.
 <img src="docs/decks.svg" alt="Decks and mixer (illustration)">
 
 - Scratch with the platter, nudge with its rim, ±8% pitch, CUE
-- 3-band EQ, filter, channel faders, crossfader
+- Big faders instead of knobs: one tap turns a platter into 3-band EQ and filter
+- One-tap bass swap, level meters, channel faders, crossfader
+- Drag a waveform to find the spot
 - Waveforms, BPM detection, beat sync
 - Split headphone cue (needs a DJ splitter cable)
 
