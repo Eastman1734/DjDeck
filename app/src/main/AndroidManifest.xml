@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-  <application android:label="DJ Deck" android:largeHeap="true" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+  <application android:label="DJ Deck" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:largeHeap="true" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
     <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="sensorLandscape"
         android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|keyboardHidden|density">
       <intent-filter>

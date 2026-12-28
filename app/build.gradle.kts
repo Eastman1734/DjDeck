@@ -11,7 +11,7 @@ val keyFile = File(System.getProperty("user.home"), ".djdeck-signing/signing.pro
 android {
     namespace = "app.djdeck"
     compileSdk = 35
-    defaultConfig { applicationId = "app.djdeck"; minSdk = 30; targetSdk = 35; versionCode = 8; versionName = "1.0" }
+    defaultConfig { applicationId = "app.djdeck"; minSdk = 30; targetSdk = 35; versionCode = 9; versionName = "1.1" }
     buildFeatures { compose = true }
     signingConfigs {
         if (keyFile.exists()) create("release") {

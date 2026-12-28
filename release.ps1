@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 Set-Location $PSScriptRoot
-$ver = '1.0'
+$ver = '1.1'
 $dir = "$env:USERPROFILE\.djdeck-signing"
 
 if (-not (Test-Path "$dir\djdeck.jks")) {
