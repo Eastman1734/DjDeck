@@ -37,6 +37,8 @@ class Deck {
     @Volatile var volume = 0.8f
     @Volatile var pos = 0.0
     @Volatile var ears = false
+    @Volatile var level = 0f
+    fun shift(sec: Double) { track?.let { seek = (pos + sec * it.sr).coerceIn(0.0, max(0.0, it.frames - 1.0)) } }
     val tone = Tone()
     @Volatile private var seek = -1.0
     var name by mutableStateOf("Выбрать трек")
@@ -184,6 +186,9 @@ class Engine(ctx: Context) {
             for (i in x.indices) { fa[i] = x[i].toFloat(); fb[i] = y[i].toFloat() }
             a.tone.process(fa, sr); b.tone.process(fb, sr)
             sampler.fill(fs, sr)
+            fun peak(p: FloatArray): Float { var m = 0f; for (i in p.indices step 4) m = max(m, abs(p[i])); return m / 32768f }
+            a.level = max(peak(fa) * a.volume, a.level * 0.93f)
+            b.level = max(peak(fb) * b.volume, b.level * 0.93f)
             val ea = a.ears; val eb = b.ears
             for (i in 0 until n) {
                 val f = i.toFloat() / n

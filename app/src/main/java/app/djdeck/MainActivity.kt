@@ -25,6 +25,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.view.HapticFeedbackConstants
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -33,6 +38,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.min
 
@@ -59,36 +65,37 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() { engine.stop(); super.onDestroy() }
 }
 
+private val Grey = Color(0xFF4A505B)
+private val Panel = Color(0xFF1E2127)
+
 @Composable
 private fun Desk(e: Engine) {
     val frame = remember { mutableLongStateOf(0L) }
     var sampler by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { while (true) withFrameNanos { frame.longValue = it } }
-    Box(Modifier.fillMaxSize().background(Color(0xFF15171B)).safeDrawingPadding().padding(8.dp)) {
+    Box(Modifier.fillMaxSize().background(Color(0xFF101216)).safeDrawingPadding().padding(6.dp)) {
         if (sampler) SamplerView(e) { sampler = false }
         else Column {
             Wave(e.a, Amber, frame)
             Wave(e.b, Cyan, frame)
-            Row(Modifier.weight(1f)) {
+            Row(Modifier.weight(1f).padding(top = 4.dp)) {
                 DeckView(e.a, e.b, Amber, frame, false, Modifier.weight(1f))
-                Column(Modifier.width(200.dp).fillMaxHeight().padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Pad("Сэмплер", Color(0xFF4A505B), Modifier.fillMaxWidth(), { }) { sampler = true }
-                    listOf("Верх", "Середина", "Низ", "Фильтр").forEachIndexed { i, label ->
-                        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                            listOf(e.a.tone to Amber, e.b.tone to Cyan).forEachIndexed { side, (t, color) ->
-                                if (side == 1) Text(label, color = Color.White, fontSize = 11.sp)
-                                Knob(color, frame, { when (i) { 0 -> t.hi; 1 -> t.mid; 2 -> t.low; else -> t.filter } }) {
-                                    when (i) { 0 -> t.hi = it; 1 -> t.mid = it; 2 -> t.low = it; else -> t.filter = it }
-                                    Unit
-                                }
-                            }
-                        }
-                    }
+                Column(Modifier.width(220.dp).fillMaxHeight().padding(horizontal = 8.dp)
+                    .background(Panel, RoundedCornerShape(12.dp)).padding(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    BigKey("СЭМПЛЕР", Grey, false, Modifier.fillMaxWidth().height(40.dp), {}) { sampler = true }
                     Row(Modifier.weight(1f)) {
-                        Fader(true, Amber, frame, Modifier.weight(1f).fillMaxHeight(), { e.a.volume }) { e.a.volume = it }
-                        Fader(true, Cyan, frame, Modifier.weight(1f).fillMaxHeight(), { e.b.volume }) { e.b.volume = it }
+                        Fader(true, Amber, frame, Modifier.weight(1f).fillMaxHeight(), { e.a.volume }, 1f) { e.a.volume = it }
+                        Meter(e.a, frame)
+                        Spacer(Modifier.width(4.dp))
+                        Meter(e.b, frame)
+                        Fader(true, Cyan, frame, Modifier.weight(1f).fillMaxHeight(), { e.b.volume }, 1f) { e.b.volume = it }
                     }
-                    Fader(false, Color.White, frame, Modifier.fillMaxWidth().height(40.dp), { e.cross }) { e.cross = it }
+                    BigKey("БАС  А ⇄ Б", Color.White, false, Modifier.fillMaxWidth().height(48.dp), {
+                        val toB = e.b.tone.low < 0.1f
+                        e.a.tone.low = if (toB) 0f else 0.5f
+                        e.b.tone.low = if (toB) 0.5f else 0f
+                    })
+                    Fader(false, Color.White, frame, Modifier.fillMaxWidth().height(60.dp), { e.cross }, 0f, true) { e.cross = it }
                 }
                 DeckView(e.b, e.a, Cyan, frame, true, Modifier.weight(1f))
             }
@@ -97,9 +104,24 @@ private fun Desk(e: Engine) {
 }
 
 @Composable
-private fun Wave(d: Deck, color: Color, frame: LongState) {
-    Canvas(Modifier.fillMaxWidth().height(26.dp).padding(vertical = 1.dp)) {
+private fun Meter(d: Deck, frame: LongState) {
+    Canvas(Modifier.width(8.dp).fillMaxHeight()) {
         frame.longValue
+        val h = size.height / 16
+        for (i in 0 until 16) {
+            val c = if (i > 13) Color.Red else if (i > 10) Amber else Color(0xFF5FD17A)
+            drawRect(c.copy(alpha = if (d.level * 16 > i) 1f else 0.15f), Offset(0f, size.height - (i + 1) * h), Size(size.width, h - 2f))
+        }
+    }
+}
+
+/** Волна трека: ведя по ней пальцем, ищут точное место. */
+@Composable
+private fun Wave(d: Deck, color: Color, frame: LongState) {
+    Canvas(Modifier.fillMaxWidth().height(30.dp).padding(vertical = 1.dp)
+        .pointerInput(d) { detectHorizontalDragGestures { ch, dx -> d.shift(-dx.toDouble() / size.width * 8.0 * d.rate); ch.consume() } }) {
+        frame.longValue
+        drawRect(Panel)
         val t = d.track ?: return@Canvas
         val wave = t.wave
         val span = 8.0 * d.rate
@@ -125,71 +147,109 @@ private fun Wave(d: Deck, color: Color, frame: LongState) {
 }
 
 @Composable
-private fun Knob(color: Color, frame: LongState, get: () -> Float, set: (Float) -> Unit) {
-    Canvas(Modifier.size(40.dp).padding(2.dp)
-        .pointerInput(Unit) { detectTapGestures(onDoubleTap = { set(0.5f) }) }
-        .pointerInput(Unit) { detectVerticalDragGestures { ch, dy -> set((get() - dy / 400f).coerceIn(0f, 1f)); ch.consume() } }) {
-        frame.longValue
-        drawCircle(Color(0xFF262A31))
-        drawCircle(Color(0xFF4A505B), style = Stroke(3.dp.toPx()))
-        rotate((get() - 0.5f) * 270f) { drawLine(color, center, Offset(center.x, 2.dp.toPx()), 4.dp.toPx()) }
-    }
-}
-
-@Composable
 private fun DeckView(d: Deck, other: Deck, color: Color, frame: LongState, mirrored: Boolean, modifier: Modifier) {
     val ctx = LocalContext.current
-    val scope = loader
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) d.load(ctx.applicationContext, scope, uri, title(ctx, uri))
+        if (uri != null) d.load(ctx.applicationContext, loader, uri, title(ctx, uri))
     }
+    var eq by remember { mutableStateOf(false) }
     val playing by remember { derivedStateOf { frame.longValue; d.playing } }
     val rate by remember { derivedStateOf { frame.longValue; d.rate } }
     val bpm by remember { derivedStateOf { frame.longValue; d.track?.bpm ?: 0.0 } }
     val ears by remember { derivedStateOf { frame.longValue; d.ears } }
     val pitch: @Composable () -> Unit = {
-        Column(Modifier.width(48.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(String.format(Locale("ru"), "%+.1f%%", (rate - 1) * 100), color = color,
-                modifier = Modifier.clickable { d.rate = 1f }.padding(vertical = 8.dp))
-            Fader(true, color, frame, Modifier.weight(1f).fillMaxWidth(), { (d.rate - 1f) / 0.16f + 0.5f }) {
+        Column(Modifier.width(52.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(String.format(Locale("ru"), "%+.1f%%", (rate - 1) * 100), color = color, fontSize = 12.sp,
+                modifier = Modifier.clickable { d.rate = 1f }.padding(vertical = 6.dp))
+            Fader(true, color, frame, Modifier.weight(1f).fillMaxWidth(), { (d.rate - 1f) / 0.16f + 0.5f }, 0.4f, true) {
                 d.rate = 1f + (it - 0.5f) * 0.16f
             }
         }
     }
-    Row(modifier.fillMaxHeight()) {
-        if (!mirrored) pitch()
-        Column(Modifier.weight(1f)) {
-            Text((if (bpm > 0) String.format(Locale("ru"), "%.1f BPM  ", bpm * rate) else "") + d.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth().clickable { pick.launch(arrayOf("audio/*")) }.padding(6.dp))
-            Jog(d, color, frame, Modifier.weight(1f).fillMaxWidth())
-            Fader(false, color, frame, Modifier.fillMaxWidth().height(28.dp), { d.progress }) { d.seekTo(it) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pad("CUE", color, Modifier.weight(1f), d::cueDown, d::cueUp)
-                Pad(if (playing) "Пауза" else "Пуск", color, Modifier.weight(1f), d::togglePlay) {}
-                Pad("Уши", if (ears) color else Color(0xFF4A505B), Modifier.weight(1f), { d.ears = !d.ears }) {}
-                Pad("Синхр.", color, Modifier.weight(1f), { d.sync(other) }) {}
+    Column(modifier.fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.height(40.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text((if (bpm > 0) String.format(Locale("ru"), "%.1f  ", bpm * rate) else "") + d.name, color = Color.White,
+                fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).clickable { pick.launch(arrayOf("audio/*")) })
+            BigKey("СИНХР", color, false, Modifier.width(64.dp).fillMaxHeight(), { d.sync(other) })
+            BigKey("УШИ", color, ears, Modifier.width(56.dp).fillMaxHeight(), { d.ears = !d.ears })
+        }
+        Row(Modifier.weight(1f)) {
+            if (!mirrored) pitch()
+            if (eq) Eq(d, color, frame, Modifier.weight(1f).fillMaxHeight())
+            else Jog(d, color, frame, Modifier.weight(1f).fillMaxHeight())
+            if (mirrored) pitch()
+        }
+        // пуск всегда у внешнего края, под большим пальцем
+        CompositionLocalProvider(LocalLayoutDirection provides if (mirrored) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+            Row(Modifier.height(60.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BigKey(if (playing) "ПАУЗА" else "ПУСК", color, playing, Modifier.weight(1.3f).fillMaxHeight(), d::togglePlay)
+                BigKey("CUE", color, false, Modifier.weight(1f).fillMaxHeight(), d::cueDown, d::cueUp)
+                BigKey(if (eq) "ДИСК" else "ЗВУК", Grey, eq, Modifier.weight(1f).fillMaxHeight(), { eq = !eq })
             }
         }
-        if (mirrored) pitch()
+    }
+}
+
+/** Вместо диска: четыре высоких ползунка тембра и фильтра. */
+@Composable
+private fun Eq(d: Deck, color: Color, frame: LongState, modifier: Modifier) {
+    Row(modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf("НИЗ", "СРЕД", "ВЕРХ", "ФИЛЬТР").forEachIndexed { i, label ->
+            val get: () -> Float = { when (i) { 0 -> d.tone.low; 1 -> d.tone.mid; 2 -> d.tone.hi; else -> d.tone.filter } }
+            val set: (Float) -> Unit = { v -> when (i) { 0 -> d.tone.low = v; 1 -> d.tone.mid = v; 2 -> d.tone.hi = v; else -> d.tone.filter = v }; Unit }
+            Column(Modifier.weight(1f)) {
+                Fader(true, color, frame, Modifier.weight(1f).fillMaxWidth(), get, 1f, true, set)
+                // нажатие: вырезать полосу или вернуть в середину
+                BigKey(label, color, false, Modifier.fillMaxWidth().height(40.dp), {
+                    set(if (i == 3 || abs(get() - 0.5f) > 0.02f) 0.5f else 0f)
+                })
+            }
+        }
     }
 }
 
 @Composable
-fun Pad(text: String, color: Color, modifier: Modifier, down: () -> Unit, up: () -> Unit) {
-    Box(modifier.height(44.dp).background(Color(0xFF262A31), RoundedCornerShape(8.dp)).border(2.dp, color, RoundedCornerShape(8.dp))
-        .pointerInput(Unit) { detectTapGestures(onPress = { down(); tryAwaitRelease(); up() }) },
-        contentAlignment = Alignment.Center) { Text(text, color = Color.White) }
+private fun BigKey(text: String, color: Color, lit: Boolean, modifier: Modifier, down: () -> Unit, up: () -> Unit = {}) {
+    var held by remember { mutableStateOf(false) }
+    val view = LocalView.current
+    val shape = RoundedCornerShape(10.dp)
+    Box(modifier.background(if (lit || held) color else Color(0xFF262A31), shape).border(2.dp, color, shape)
+        .pointerInput(Unit) {
+            detectTapGestures(onPress = {
+                held = true
+                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                down(); tryAwaitRelease()
+                held = false
+                up()
+            })
+        }, contentAlignment = Alignment.Center) {
+        Text(text, color = if (lit || held) Color(0xFF101216) else Color.White, fontSize = 13.sp,
+            fontWeight = FontWeight.Bold, maxLines = 1)
+    }
 }
 
 @Composable
-private fun Fader(vertical: Boolean, color: Color, frame: LongState, modifier: Modifier,
-                  value: () -> Float, onChange: (Float) -> Unit) {
+fun Pad(text: String, color: Color, modifier: Modifier, down: () -> Unit, up: () -> Unit) =
+    BigKey(text, color, false, modifier.height(44.dp), down, up)
+
+/** sens = 0: ползунок прыгает к пальцу; иначе двигается от текущего значения, без скачков. */
+@Composable
+private fun Fader(vertical: Boolean, color: Color, frame: LongState, modifier: Modifier, value: () -> Float,
+                  sens: Float = 0f, middle: Boolean = false, onChange: (Float) -> Unit) {
     Canvas(modifier.pointerInput(Unit) {
         awaitEachGesture {
             var p = awaitFirstDown()
+            var v = value()
+            var last = if (vertical) p.position.y else p.position.x
             while (p.pressed) {
-                val f = if (vertical) 1f - p.position.y / size.height else p.position.x / size.width
-                onChange(f.coerceIn(0f, 1f))
+                val now = if (vertical) p.position.y else p.position.x
+                val len = if (vertical) size.height else size.width
+                v = if (sens == 0f) { if (vertical) 1f - now / len else now / len }
+                    else v + (if (vertical) last - now else now - last) / len * sens
+                v = v.coerceIn(0f, 1f)
+                last = now
+                onChange(v)
                 p.consume()
                 val id = p.id
                 p = awaitPointerEvent().changes.firstOrNull { it.id == id } ?: break
@@ -197,15 +257,23 @@ private fun Fader(vertical: Boolean, color: Color, frame: LongState, modifier: M
         }
     }) {
         frame.longValue
+        val len = if (vertical) size.height else size.width
+        val mid = (if (vertical) size.width else size.height) / 2
+        val cap = 26.dp.toPx()
+        val wide = min(mid * 2, 56.dp.toPx())
+        fun at(along: Float, across: Float) = if (vertical) Offset(across, along) else Offset(along, across)
         val v = value().coerceIn(0f, 1f)
-        val line = Color(0xFF4A505B)
-        if (vertical) {
-            drawLine(line, Offset(center.x, 0f), Offset(center.x, size.height), 6f)
-            drawRect(color, Offset(center.x - 16.dp.toPx(), (1 - v) * (size.height - 14.dp.toPx())), Size(32.dp.toPx(), 14.dp.toPx()))
-        } else {
-            drawLine(line, Offset(0f, center.y), Offset(size.width, center.y), 6f)
-            drawRect(color, Offset(v * (size.width - 14.dp.toPx()), 0f), Size(14.dp.toPx(), size.height))
+        val pos = cap / 2 + (if (vertical) 1f - v else v) * (len - cap)
+        val zero = if (middle) len / 2 else if (vertical) len - cap / 2 else cap / 2
+        drawLine(Color(0xFF07080A), at(cap / 2, mid), at(len - cap / 2, mid), 8.dp.toPx())
+        for (i in 0..10) {
+            val t = cap / 2 + i * (len - cap) / 10
+            drawLine(Grey, at(t, mid - wide / 2), at(t, mid - wide / 2 + 6.dp.toPx()), 2f)
         }
+        drawLine(color.copy(alpha = 0.7f), at(zero, mid), at(pos, mid), 6.dp.toPx())
+        drawRoundRect(Color(0xFF3A404A), at(pos - cap / 2, mid - wide / 2),
+            if (vertical) Size(wide, cap) else Size(cap, wide), CornerRadius(6.dp.toPx()))
+        drawLine(color, at(pos, mid - wide / 2 + 6f), at(pos, mid + wide / 2 - 6f), 3.dp.toPx())
     }
 }
 
